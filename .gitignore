@@ -1,4 +1,16 @@
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 database/ecotrack.db
+database/ecotrack.db-shm
+database/ecotrack.db-wal
+database/*.sqlite
+database/*.sqlite3
+.env
+.env.*
+.streamlit/secrets.toml
+*.secrets.toml
+exports/*
+imports/*
+tests/tmp/

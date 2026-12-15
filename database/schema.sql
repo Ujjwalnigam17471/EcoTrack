@@ -246,6 +246,15 @@ ON Missed_Pickups(status);
 CREATE INDEX IF NOT EXISTS idx_recycling_date
 ON Recycling_Records(dispatch_date);
 
+CREATE INDEX IF NOT EXISTS idx_schedule_pickup_status
+ON Schedule_Pickups(status);
+
+CREATE INDEX IF NOT EXISTS idx_escalation_status_missed
+ON Escalations(status, missed_id);
+
+CREATE INDEX IF NOT EXISTS idx_recycling_partner_category
+ON Recycling_Records(partner_id, category_id);
+
 -- ============================================
 -- END OF ECOTRACK DATABASE SCHEMA
 -- ============================================

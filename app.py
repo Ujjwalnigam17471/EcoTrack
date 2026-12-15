@@ -1,87 +1,87 @@
+from pathlib import Path
 
 import streamlit as st
-import sqlite3
 
-from config import APP_TITLE, APP_SUBTITLE, DATABASE_PATH
-
-# Page configuration
-st.set_page_config(
-    page_title=APP_TITLE,
-    page_icon="♻️",
-    layout="wide"
+from config import APP_TITLE
+from utils.auth import (
+    DEMO_PASSWORD,
+    DEMO_USERNAME,
+    ensure_demo_account,
+    get_active_user,
 )
+from utils.helpers import render_login
 
-# Database connection and dashboard data
-def get_dashboard_data():
+st.set_page_config(page_title=APP_TITLE, page_icon="♻️", layout="wide")
+ensure_demo_account()
 
-    connection = sqlite3.connect(DATABASE_PATH)
-
-    try:
-        total_areas = connection.execute(
-            "SELECT COUNT(*) FROM Areas"
-        ).fetchone()[0]
-
-        total_pickups = connection.execute(
-            "SELECT COUNT(*) FROM Pickup_Locations"
-        ).fetchone()[0]
-
-        total_workers = connection.execute(
-            "SELECT COUNT(*) FROM Workers"
-        ).fetchone()[0]
-
-        total_waste = connection.execute(
-            "SELECT COALESCE(SUM(weight_kg), 0) FROM Waste_Weights"
-        ).fetchone()[0]
-
-        return total_areas, total_pickups, total_workers, total_waste
-
-    finally:
-        connection.close()
+PAGES_DIRECTORY = Path(__file__).parent / "pages"
 
 
-# Application heading
-st.title("♻️ EcoTrack")
-st.subheader(APP_SUBTITLE)
+def _page(filename, title, icon):
+    return st.Page(str(PAGES_DIRECTORY / filename), title=title, icon=icon)
 
-st.divider()
 
-# Welcome section
-st.header("Welcome to EcoTrack")
+def _pages_for_role(role):
+    dashboard = _page("dashboard.py", "Dashboard", "🏠")
+    if role == "Worker":
+        return {
+            "My Work": [
+                dashboard,
+                _page("6_Waste_Collection_Records.py", "Collection Records", "🗑️"),
+                _page("7_Missed_Pickup_Management.py", "Missed Pickups", "⚠️"),
+            ]
+        }
 
-st.write(
-    "EcoTrack is a Community Waste Pickup and Recycling "
-    "Operations Management System."
-)
+    pages = {
+        "Overview": [dashboard],
+        "Operations": [
+            _page("1_Areas_Management.py", "Areas", "🗺️"),
+            _page("2_Pickup_Locations.py", "Pickup Locations", "📍"),
+            _page("3_Route_Management.py", "Routes", "🛣️"),
+            _page("4_Worker_Management.py", "Workers", "👷"),
+            _page("5_Collection_Scheduling.py", "Scheduling", "📅"),
+            _page("6_Waste_Collection_Records.py", "Collection Records", "🗑️"),
+            _page("8_Waste_Categories.py", "Waste Categories", "♻️"),
+        ],
+        "Follow-up": [
+            _page("7_Missed_Pickup_Management.py", "Missed Pickups", "⚠️"),
+            _page("9_Escalations.py", "Escalations", "🚨"),
+        ],
+        "Recycling": [
+            _page("10_Recycling_Partners.py", "Recycling Partners", "🤝"),
+            _page("11_Recycling_Records.py", "Recycling Records", "♻️"),
+        ],
+        "Reports": [
+            _page("12_Reports_Analytics.py", "Reports and Analytics", "📊"),
+            _page("13_Excel_Import_Export.py", "Excel Import and Export", "📄"),
+        ],
+    }
+    if role == "Admin":
+        pages["Administration"] = [
+            _page("14_User_Management.py", "User Management", "👤")
+        ]
+    return pages
 
-st.info(
-    "Manage pickup locations, routes, workers, schedules, "
-    "waste collections, recycling activities and reports "
-    "from one centralized platform."
-)
 
-# Dashboard overview
-st.subheader("System Overview")
+session_user = st.session_state.get("ecotrack_user")
+user = None
+if isinstance(session_user, dict) and session_user.get("user_id") is not None:
+    user = get_active_user(session_user["user_id"])
+    if user is None:
+        st.session_state.pop("ecotrack_user", None)
+        st.warning("Your account is inactive. Sign in with an active account.")
+else:
+    st.session_state.pop("ecotrack_user", None)
 
-try:
-    areas, pickups, workers, waste = get_dashboard_data()
+if user is None:
+    navigation = st.navigation(
+        [st.Page(render_login, title="Sign in", icon="🔐", default=True)],
+        position="hidden",
+    )
+elif user["role"] in ("Admin", "Supervisor", "Worker"):
+    navigation = st.navigation(_pages_for_role(user["role"]), position="sidebar")
+else:
+    st.error("Your account has an unsupported role. Contact an Admin.")
+    st.stop()
 
-    col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        st.metric("Total Areas", areas)
-
-    with col2:
-        st.metric("Pickup Locations", pickups)
-
-    with col3:
-        st.metric("Total Workers", workers)
-
-    with col4:
-        st.metric("Waste Collected", f"{waste:,.2f} kg")
-
-except sqlite3.Error as error:
-    st.error(f"Database error: {error}")
-
-st.divider()
-
-st.caption("EcoTrack | Community Waste Management System")
+navigation.run()

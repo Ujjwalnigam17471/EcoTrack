@@ -1,51 +1,69 @@
-
-import sqlite3
+import sys
 from pathlib import Path
 
-DATABASE_PATH = Path(__file__).resolve().parent / "ecotrack.db"
+EXPECTED_TABLES = {
+    "Areas",
+    "Pickup_Locations",
+    "Routes",
+    "Route_Pickups",
+    "Workers",
+    "Schedules",
+    "Schedule_Pickups",
+    "Collection_Records",
+    "Waste_Categories",
+    "Waste_Weights",
+    "Missed_Pickups",
+    "Escalations",
+    "Recycling_Partners",
+    "Recycling_Records",
+    "Users",
+}
 
-connection = sqlite3.connect(DATABASE_PATH)
 
-print("\n===== ECOTRACK DATABASE VERIFICATION =====")
+def verify_database():
+    project_root = Path(__file__).resolve().parents[1]
+    if str(project_root) not in sys.path:
+        sys.path.insert(0, str(project_root))
+    from config import DATABASE_PATH
+    from database.db import get_connection
 
-tables = connection.execute("""
-    SELECT name FROM sqlite_master
-    WHERE type = 'table'
-    AND name NOT LIKE 'sqlite_%'
-    ORDER BY name
-""").fetchall()
-
-print("\nDATABASE TABLES:")
-for i, table in enumerate(tables, 1):
-    print(f"{i}. {table[0]}")
-
-print("\nTotal tables:", len(tables))
-
-categories = connection.execute("""
-    SELECT category_name, recyclable_status
-    FROM Waste_Categories
-""").fetchall()
-
-print("\nWASTE CATEGORIES:")
-for category in categories:
-    print(category)
-
-print("\nTotal categories:", len(categories))
-
-errors = []
-for (table_name,) in tables:
-    errors.extend(
-        connection.execute(
-            f'PRAGMA foreign_key_check("{table_name}")'
+    connection = get_connection()
+    try:
+        tables = {
+            row["name"]
+            for row in connection.execute(
+                """
+                SELECT name FROM sqlite_master
+                WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                """
+            )
+        }
+        missing = EXPECTED_TABLES - tables
+        categories = connection.execute(
+            "SELECT COUNT(*) FROM Waste_Categories"
+        ).fetchone()[0] if "Waste_Categories" in tables else 0
+        foreign_key_errors = connection.execute(
+            "PRAGMA foreign_key_check"
         ).fetchall()
-    )
+        print(f"Database: {DATABASE_PATH}")
+        print(f"Tables found: {len(tables)}")
+        for table in sorted(tables):
+            print(f"- {table}")
+        print(f"Waste categories: {categories}")
+        print(f"Missing required tables: {sorted(missing)}")
+        print(f"Foreign key errors: {len(foreign_key_errors)}")
+        for error in foreign_key_errors:
+            print(tuple(error))
+        return not missing and not foreign_key_errors
+    finally:
+        connection.close()
 
-print("\nForeign key check:")
-print("All relationships valid!" if not errors else errors)
 
-if len(tables) == 15 and len(categories) == 6 and not errors:
-    print("\nECOTRACK DATABASE VERIFIED SUCCESSFULLY!")
-else:
-    print("\nPLEASE CHECK DATABASE STRUCTURE.")
+def main():
+    if not verify_database():
+        raise SystemExit(1)
+    print("Database integrity verified.")
 
-connection.close()
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+from utils.helpers import require_login
 
 from modules.scheduling import (
     get_active_routes,
@@ -10,11 +11,7 @@ from modules.scheduling import (
     get_schedule_pickups
 )
 
-st.set_page_config(
-    page_title="Collection Scheduling | EcoTrack",
-    page_icon="♻️",
-    layout="wide"
-)
+require_login(("Admin", "Supervisor"))
 
 st.title("📅 Collection Scheduling")
 st.write("Schedule waste collection activities and assign workers.")
@@ -114,7 +111,7 @@ with tab2:
 
         st.dataframe(
             pd.DataFrame(schedule_data),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -149,7 +146,7 @@ with tab2:
 
             st.dataframe(
                 pd.DataFrame(pickup_data),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 

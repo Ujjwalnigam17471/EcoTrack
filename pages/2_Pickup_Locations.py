@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+from utils.helpers import require_login
 
 from modules.pickup_locations import (
     add_pickup_location,
@@ -10,11 +11,7 @@ from modules.pickup_locations import (
     update_pickup_status
 )
 
-st.set_page_config(
-    page_title="Pickup Locations | EcoTrack",
-    page_icon="♻️",
-    layout="wide"
-)
+require_login(("Admin", "Supervisor"))
 
 st.title("📍 Pickup Locations Management")
 st.write("Register and manage community waste pickup points.")
@@ -113,7 +110,7 @@ with tab2:
 
         st.dataframe(
             pd.DataFrame(location_data),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 

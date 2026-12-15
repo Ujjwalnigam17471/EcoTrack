@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+from utils.helpers import require_login
 
 from modules.areas import (
     add_area,
@@ -9,11 +10,7 @@ from modules.areas import (
     update_area_status
 )
 
-st.set_page_config(
-    page_title="Areas Management | EcoTrack",
-    page_icon="♻️",
-    layout="wide"
-)
+require_login(("Admin", "Supervisor"))
 
 st.title("📍 Areas Management")
 st.write("Add, view, update and manage community areas.")
@@ -69,7 +66,7 @@ with tab2:
 
         st.dataframe(
             pd.DataFrame(area_data),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 

@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+from utils.helpers import require_login
 
 from modules.collections import (
     get_pending_pickups,
@@ -11,11 +12,7 @@ from modules.collections import (
     add_collection_weights
 )
 
-st.set_page_config(
-    page_title="Waste Collection Records | EcoTrack",
-    page_icon="♻️",
-    layout="wide"
-)
+user = require_login(("Admin", "Supervisor", "Worker"))
 
 st.title("♻️ Waste Collection Records")
 st.write("Record waste collection activities, collection status and waste weights.")
@@ -29,9 +26,10 @@ tab1, tab2, tab3 = st.tabs([
 ])
 
 try:
-    pending_pickups = get_pending_pickups()
+    worker_filter = user["worker_id"] if user["role"] == "Worker" else None
+    pending_pickups = get_pending_pickups(worker_filter)
     categories = get_waste_categories()
-    records = get_all_collection_records()
+    records = get_all_collection_records(worker_filter)
 
 except Exception as error:
     st.error(f"Unable to load collection data: {error}")
@@ -82,7 +80,6 @@ with tab1:
                 "Collection Status",
                 [
                     "Completed",
-                    "Missed",
                     "Partially Completed",
                     "Rescheduled"
                 ]
@@ -118,7 +115,7 @@ with tab1:
 
             submitted = st.form_submit_button(
                 "Save Collection Record",
-                use_container_width=True
+                width="stretch"
             )
 
             if submitted:
@@ -135,13 +132,17 @@ with tab1:
                         pickup_options[selected_pickup],
                         status,
                         remarks,
-                        waste_weights
+                        waste_weights,
+                        assigned_worker_id=worker_filter,
                     )
 
-                    st.success(
-                        f"Collection record saved successfully! "
-                        f"Collection ID: {collection_id}"
-                    )
+                    if collection_id is None:
+                        st.success("Pickup marked for rescheduling.")
+                    else:
+                        st.success(
+                            f"Collection record saved successfully! "
+                            f"Collection ID: {collection_id}"
+                        )
 
                     st.rerun()
 
@@ -176,7 +177,7 @@ with tab2:
 
         st.dataframe(
             pd.DataFrame(record_data),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -198,7 +199,7 @@ with tab2:
 
         collection_id = record_options[selected_record]
 
-        weights = get_collection_weights(collection_id)
+        weights = get_collection_weights(collection_id, worker_filter)
 
         if weights:
 
@@ -215,7 +216,7 @@ with tab2:
 
             st.dataframe(
                 pd.DataFrame(weight_data),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
@@ -274,7 +275,7 @@ with tab3:
 
             collection_id = record_options[selected_record]
 
-            existing_weights = get_collection_weights(collection_id)
+            existing_weights = get_collection_weights(collection_id, worker_filter)
 
             existing_category_names = {
                 item["category_name"] for item in existing_weights
@@ -292,7 +293,7 @@ with tab3:
                         }
                         for item in existing_weights
                     ]),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True
                 )
 
@@ -330,7 +331,7 @@ with tab3:
 
                     save_weights = st.form_submit_button(
                         "Save Additional Waste Weights",
-                        use_container_width=True
+                        width="stretch"
                     )
 
                     if save_weights:
@@ -351,7 +352,8 @@ with tab3:
 
                                 add_collection_weights(
                                     collection_id,
-                                    weight_list
+                                    weight_list,
+                                    assigned_worker_id=worker_filter,
                                 )
 
                                 st.success(

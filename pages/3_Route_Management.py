@@ -1,6 +1,7 @@
 
 import streamlit as st
 import pandas as pd
+from utils.helpers import require_login
 
 from modules.routes import (
     add_route,
@@ -12,11 +13,7 @@ from modules.routes import (
     update_route_status
 )
 
-st.set_page_config(
-    page_title="Route Management | EcoTrack",
-    page_icon="♻️",
-    layout="wide"
-)
+require_login(("Admin", "Supervisor"))
 
 st.title("🚛 Route Management")
 st.write("Create collection routes and organize pickup locations.")
@@ -82,7 +79,7 @@ with tab2:
 
         st.dataframe(
             pd.DataFrame(route_data),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -119,7 +116,7 @@ with tab2:
 
             st.dataframe(
                 pd.DataFrame(details),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
         else:
